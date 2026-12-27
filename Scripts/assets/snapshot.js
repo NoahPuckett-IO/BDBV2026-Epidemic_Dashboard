@@ -137,6 +137,12 @@
     return ((S.zones || {})[nom] || {}).curve || null;
   }
 
+  // First day still filling in: the zone's own window when it has one, else
+  // national. Same order as casesIncomplete() in trends.js.
+  function incompleteFrom(nom) {
+    return (nom && ((S.zones || {})[nom] || {}).incomplete_from) || S.incomplete_from;
+  }
+
   function chartCard(nom) {
     var cv = curveFor(nom);
     var hasCases = cv && cv.obs && cv.obs.some(function (v, i) { return (v || 0) + ((cv.imp || [])[i] || 0) > 0; });
@@ -148,7 +154,7 @@
         '<span><i style="background:' + COLOR_OBS + '"></i>' + esc(tr("legend_obs")) + "</span>" +
         '<span><i style="background:' + COLOR_IMP + '"></i>' + esc(tr("legend_imp")) + "</span>" +
         (cv.pos ? '<span><i class="ln" style="background:' + COLOR_POS + '"></i>' + esc(tr("legend_pos")) + "</span>" : "") +
-        (S.incomplete_from ? '<span><i style="background:' + COLOR_INCOMPLETE + ';opacity:.35"></i>' + esc(tr("legend_incomplete")) + "</span>" : "") +
+        (incompleteFrom(nom) ? '<span><i style="background:' + COLOR_INCOMPLETE + ';opacity:.35"></i>' + esc(tr("legend_incomplete")) + "</span>" : "") +
         "</div>" +
         '<div class="snap-chart" id="snap-chart"></div>' +
         '<p class="snap-note">' + esc(tr("chart_note")) + "</p>";
@@ -188,7 +194,7 @@
       xStart: xStart, xEnd: xEnd, yMax: yMax,
       fmtY: function (v) { return v.toLocaleString(loc()); }
     });
-    C.shadeRegion(svg, fr, S.incomplete_from, COLOR_INCOMPLETE);
+    C.shadeRegion(svg, fr, incompleteFrom(nom), COLOR_INCOMPLETE);
     C.stackedBars(svg, fr, dates, [
       { values: cv.obs, color: COLOR_OBS },
       { values: cv.imp || [], color: COLOR_IMP }
@@ -396,7 +402,7 @@
 
   // ── Recent trend (top of the rail) ─────────────────────────────────────
   // Last 14 COMPLETE days vs the 14 before, from the same onset curve as the
-  // chart. "Complete" stops the day before S.incomplete_from: the last few
+  // chart. "Complete" stops the day before incompleteFrom(): the last few
   // days of the line list are still filling in, and comparing them would
   // show a spurious fall every time.
   var TREND_DAYS = 14;
@@ -436,7 +442,8 @@
     if (!cv || !cv.obs || !asofCases) {
       return card("snap-trend", tr("trend_title"), '<p class="snap-empty">' + esc(tr("chart_empty")) + "</p>", { wide: true });
     }
-    var end = S.incomplete_from ? addDays(S.incomplete_from, -1) : asofCases;
+    var from = incompleteFrom(nom);
+    var end = from ? addDays(from, -1) : asofCases;
     var curFrom = addDays(end, -(TREND_DAYS - 1));
     var prevTo = addDays(curFrom, -1), prevFrom = addDays(prevTo, -(TREND_DAYS - 1));
     var cur = sumCases(cv, curFrom, end), prev = sumCases(cv, prevFrom, prevTo);
@@ -469,7 +476,7 @@
         (pThen != null ? " · " + esc(trf("trend_pos_vs", { pct: pctv(100 * pThen, 0) })) : "") + "</div></div>";
     }
     var body = '<div class="snap-trend"><div class="snap-trend-item">' + casesHtml + "</div>" + posHtml + "</div>" +
-      '<p class="snap-note">' + esc(trf("trend_note", { date: fmtDate(S.incomplete_from || asofCases) })) + "</p>";
+      '<p class="snap-note">' + esc(trf("trend_note", { date: fmtDate(from || asofCases) })) + "</p>";
     return card("snap-trend", tr("trend_title"), body, { wide: true, asof: range });
   }
 

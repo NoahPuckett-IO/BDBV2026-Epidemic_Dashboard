@@ -116,3 +116,21 @@ def test_summary_incomplete_from_uses_national_backfill_window():
     assert build_snapshot_summary(p)["incomplete_from"] == "2026-10-10"     # no windows: global
     p["trends"]["cases_incomplete"] = {"national": {"days": 23, "from": "2026-09-22", "source": "own"}}
     assert build_snapshot_summary(p)["incomplete_from"] == "2026-09-22"
+
+
+def test_summary_zone_carries_its_own_backfill_window():
+    p = _payload()
+    p["trends"]["cases"]["health_zones"]["Nizi"] = {"start": "2026-10-01", "obs": [1], "imp": [0]}
+    p["trends"]["cases_incomplete"] = {
+        "national": {"days": 23, "from": "2026-09-22", "source": "own"},
+        "health_zones": {"Bunia": {"days": 40, "from": "2026-09-05", "source": "own"}},
+    }
+    s = build_snapshot_summary(p)
+    assert s["incomplete_from"] == "2026-09-22"
+    assert s["zones"]["Bunia"]["incomplete_from"] == "2026-09-05"
+    assert "incomplete_from" not in s["zones"]["Nizi"]     # the rail falls back to national
+
+
+def test_snapshot_rail_reads_the_window_through_one_helper():
+    js = (REPO / "Scripts" / "assets" / "snapshot.js").read_text(encoding="utf-8")
+    assert js.count("S.incomplete_from") == 1

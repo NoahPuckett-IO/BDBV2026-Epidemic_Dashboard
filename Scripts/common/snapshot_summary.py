@@ -100,6 +100,7 @@ def build_snapshot_summary(payload: dict) -> dict:
     t_pos = trends.get("positivity") or {}
     zone_cases = t_cases.get("health_zones") or {}
     zone_pos = t_pos.get("health_zones") or {}
+    zone_windows = (trends.get("cases_incomplete") or {}).get("health_zones") or {}
 
     labs = [_lab_summary(l, testing.get("asof")) for l in testing.get("labs") or []]
     labs.sort(key=lambda l: -l["total_n"])
@@ -117,6 +118,12 @@ def build_snapshot_summary(payload: dict) -> dict:
         curve = _curve(zone_cases.get(nom), zone_pos.get(nom))
         if curve:
             z["curve"] = curve
+            # The zone's own backfill window (or its province's, resolved
+            # upstream), as on the Trends tab. Absent: the rail uses the
+            # top-level national value.
+            own_from = (zone_windows.get(nom) or {}).get("from")
+            if own_from:
+                z["incomplete_from"] = own_from
         tt = _testing_totals((testing.get("health_zones") or {}).get(nom))
         if tt:
             z["testing"] = tt
@@ -162,8 +169,8 @@ def build_snapshot_summary(payload: dict) -> dict:
             "ct": ct.get("data_cut"),
             "sequences": meta.get("updated") or genomic.get("data_build_date"),
         },
-        # The snapshot curve is national cases by onset: use the national
-        # backfill window (Processing_Code step 6) when there is one.
+        # National curve: use the national backfill window (Processing_Code
+        # step 6) when there is one. Zones with their own carry it in "zones".
         "incomplete_from": (((trends.get("cases_incomplete") or {}).get("national") or {}).get("from")
                             or trends.get("incomplete_from")),
         "recent_days": RECENT_DAYS,
