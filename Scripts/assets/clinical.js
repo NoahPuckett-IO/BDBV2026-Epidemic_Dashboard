@@ -316,9 +316,11 @@
     h.replaceChildren(s);
     legend("clin-los", []);
     var sm = L.summary || {};
+    // Hidden bins are not in the sum, so with any hidden it is a lower bound.
+    var stays = e.s.some(Boolean) ? trf("ui.clin.at_least", "at least {n}", { n: num(Math.max(total, 1)) }) : num(total);
     caption("clin-los", trf("ui.clin.los_caption",
       "{place}: {n} stays with admission and discharge dates. Median {med} days (IQR {lo}–{hi}) across all stays. The last bar covers {last} days. The discharge date does not say whether the patient recovered or died.",
-      { place: placeName(), n: num(total), last: e.bins[e.bins.length - 1], med: sm.los_median == null ? "–" : sm.los_median,
+      { place: placeName(), n: stays, last: e.bins[e.bins.length - 1], med: sm.los_median == null ? "–" : sm.los_median,
         lo: sm.los_q25 == null ? "–" : sm.los_q25, hi: sm.los_q75 == null ? "–" : sm.los_q75 }));
   }
 
@@ -350,6 +352,11 @@
         if (dv != null && dv > 0) {
           var dw = sc(dv);
           s.appendChild(el("rect", { x: dir < 0 ? x0 - dw : x0, y: y, width: dw, height: bh, fill: cfg[3] }, null, tip));
+        } else if (dv == null && sup) {
+          // Deaths hidden, not zero: a dashed stub of fixed width, so its size says nothing about the count.
+          var hw = Math.min(6, w);
+          s.appendChild(el("rect", { x: dir < 0 ? x0 - hw : x0, y: y + 0.5, width: hw, height: bh - 1, fill: "none",
+            stroke: cfg[3], "stroke-dasharray": "2 1.5" }, null, tip));
         }
       });
     }
@@ -361,7 +368,7 @@
       { label: tr("ui.clin.dead", "Dead at sampling"), color: "#4a4a4a", bar: true }
     ]);
     caption("clin-pyramid", trf("ui.clin.pyramid_caption",
-      "{place}. Confirmed cases by age (years) and sex; darker: dead at sampling. Hover for counts. Not shown: counts under {min}.",
+      "{place}. Confirmed cases by age (years) and sex; darker: dead at sampling. Hover for counts. Dashed outline: number of deaths hidden (under {min}). Not shown: counts under {min}.",
       { place: placeName(), min: minCell() }));
   }
 
