@@ -270,7 +270,9 @@
   }
   var NE_PAD = { left: 42, right: 14, top: 30, bottom: 22 };
   var TIP_MARK_Y = 12;   // shared horizontal lane for tip-count circles (above the plot)
-  function fmtDay(t) { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+  // Dates are parsed as UTC midnight, so format in UTC too (as charts.js does);
+  // local time would show the previous day to viewers west of UTC.
+  function fmtDay(t) { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); }
 
   function tipMarkerRadius(n, maxN) {
     return Math.max(3, Math.min(10, 3 + 7 * Math.sqrt(n / Math.max(1, maxN))));
