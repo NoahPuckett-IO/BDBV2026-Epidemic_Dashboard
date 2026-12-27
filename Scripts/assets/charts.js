@@ -39,7 +39,8 @@
 
   function dayMs(iso) { return Date.parse(iso + "T00:00:00Z"); }
   function fmtDay(t) {
-    return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    var loc = window.localeTag && window.localeTag() === "fr-FR" ? "fr-FR" : "en-GB";
+    return new Date(t).toLocaleDateString(loc, { day: "numeric", month: "short", timeZone: "UTC" });
   }
 
   // A plot frame: pixel scales plus the axes/gridlines drawn into `svg`.

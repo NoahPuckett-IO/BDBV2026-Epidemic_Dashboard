@@ -84,6 +84,20 @@ function localeTag() {
   return currentLang === "fr" ? "fr-FR" : "en-US";
 }
 
+// "21 Dec 2026" / "21 déc. 2026" from an ISO date; "" when it is not one.
+// en-GB, not localeTag(): the English pages write the day first.
+function fmtIsoDate(iso) {
+  const d = new Date(String(iso || "").slice(0, 10) + "T00:00:00Z");
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(currentLang === "fr" ? "fr-FR" : "en-GB",
+    { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+// The sitrep date in the UI language. PAYLOAD.asof is always English.
+function asofLabel() {
+  return fmtIsoDate(PAYLOAD.asof_iso) || PAYLOAD.asof || "";
+}
+
 function fmtLocale(v) {
   return (v == null ? 0 : v).toLocaleString(localeTag());
 }
@@ -397,7 +411,7 @@ function buildTitleSub() {
     t("ui.title_sub.latest") + " " +
     "<a href='" + (PAYLOAD.insp_sitrep_url || "https://insp.cd/") + "' target='_blank' rel='noopener' " +
     "style='" + linkStyle + "'>" + t("ui.title_sub.insp_sitrep") + "</a>" +
-    " - " + PAYLOAD.asof;
+    " - " + asofLabel();
   const db = PAYLOAD.data_build;
   if (db && db.url && db.tag) {
     sitrepHtml +=
@@ -464,7 +478,7 @@ function buildTracker() {
   // detect_asof() returns it when neither the sitrep CSVs nor the build
   // GeoJSON yield a date. Fall back to the undated wording rather than
   // rendering "cumulative to " with nothing after it.
-  const asof = PAYLOAD.asof || "";
+  const asof = asofLabel();
   const eyebrow = asof
     ? tf("ui.tracker.eyebrow", { date: esc(asof) })
     : t("ui.tracker.eyebrow_nodate");
@@ -2003,7 +2017,7 @@ function infoHTML(feature) {
   // tracing, testing capacity, and modeled relative-risk projection used to
   // show here too but were dropped to keep the panel shorter -- that data
   // still lives in ZONE_DATA/PAYLOAD if it needs to resurface elsewhere.
-  h += "<h4>" + info.observed_cases + " (" + PAYLOAD.asof + ")</h4>";
+  h += "<h4>" + info.observed_cases + " (" + asofLabel() + ")</h4>";
   h += "<table>";
   h += "<tr><td>" + info.confirmed + "</td><td>" + fmt(z.confirmed_cases) + "</td></tr>";
   h += "<tr><td>" + info.confirmed_deaths + "</td><td>" + fmt(z.confirmed_deaths) + "</td></tr>";
@@ -3248,41 +3262,22 @@ function syncTrendsPlayButton() {
   btn.setAttribute("aria-label", trendsSliderAnimating ? t("ui.trends_pause") : t("ui.trends_play"));
 }
 
+// Written dates (dd-mm-yyyy, ISO, d/m or m/d with slashes) in the UI language.
+// Prefer passing an ISO date: with slashes and both parts 12 or under, this
+// reads the month first.
 function formatContextDate(raw) {
   if (!raw) return "";
   const s = String(raw).trim();
-  if (!s) return "";
-  if (s.length >= 10 && s[2] === "-" && s[5] === "-") {
-    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    const d = parseInt(s.slice(0, 2), 10);
-    const m = parseInt(s.slice(3, 5), 10);
-    const y = s.slice(6, 10);
-    if (m >= 1 && m <= 12 && d >= 1) {
-      return String(d) + " " + months[m - 1] + " " + y;
-    }
-  }
-  if (s.length >= 10 && s[4] === "-" && s[7] === "-") {
-    const parts = s.slice(0, 10).split("-");
-    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    const m = parseInt(parts[1], 10);
-    const d = parseInt(parts[2], 10);
-    if (m >= 1 && m <= 12 && d >= 1) {
-      return String(d) + " " + months[m - 1] + " " + parts[0];
-    }
-  }
-  if (s.indexOf("/") >= 0) {
-    const bits = s.split("/");
-    if (bits.length === 3) {
-      const a = parseInt(bits[0], 10), b = parseInt(bits[1], 10);
-      let y = parseInt(bits[2], 10);
-      if (y < 100) y += 2000;
-      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-      const day = a > 12 ? a : b;
-      const month = a > 12 ? b : a;
-      if (month >= 1 && month <= 12) {
-        return String(day) + " " + months[month - 1] + " " + y;
-      }
-    }
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return fmtIsoDate(m[0]) || s;
+  m = /^(\d{2})-(\d{2})-(\d{4})/.exec(s);
+  if (m) return fmtIsoDate(m[3] + "-" + m[2] + "-" + m[1]) || s;
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+  if (m) {
+    const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    const day = a > 12 ? a : b, month = a > 12 ? b : a;
+    const year = m[3].length === 2 ? "20" + m[3] : m[3];
+    return fmtIsoDate(year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0")) || s;
   }
   return s;
 }
@@ -3364,7 +3359,7 @@ function renderContextPillarHtml(pillar, opts) {
     const stamp = phrScopeStamp(pillar);
     if (stamp) meta = "<span class='scope-tag'>" + escHtml(stamp) + "</span>";
   }
-  const dateStr = formatContextDate(pillar.date);
+  const dateStr = formatContextDate(pillar.date_iso || pillar.date);
   if (dateStr) meta += "<span>" + t("ui.context_as_of") + " " + escHtml(dateStr) + "</span>";
   const metaBlock = meta ? "<div class='context-meta'>" + meta + "</div>" : "";
   return (
@@ -3642,8 +3637,7 @@ function updateTrendsDateLabel() {
   const label = document.getElementById("trends-date-label");
   if (!label || !ts || !ts.dates || !ts.dates.length) return;
   const iso = ts.dates[trendsDateIdx];
-  const raw = (ts.date_labels && ts.date_labels[iso]) || iso;
-  label.textContent = t("ui.trends_as_of").replace("—", formatContextDate(raw));
+  label.textContent = t("ui.trends_as_of").replace("—", formatContextDate(iso));
 }
 
 function recomputeTrendsMap() {

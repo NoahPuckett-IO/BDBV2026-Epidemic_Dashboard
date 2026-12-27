@@ -207,6 +207,8 @@ def build_shared_payload() -> dict:
 
     payload = {
         "asof": asof,
+        # Same date for the client to write in the UI language.
+        "asof_iso": asof_date.isoformat() if asof_date is not None else None,
         "dashboard_built_at": dashboard_built_at,
         "travel_from": TRAVEL_FROM_ZONE,
         "matrices": matrices,

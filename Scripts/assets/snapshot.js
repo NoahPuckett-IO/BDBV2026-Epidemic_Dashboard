@@ -105,7 +105,7 @@
 
   function kpis(nom) {
     var h = '<div class="snap-kpis">';
-    var sitrep = trf("kpi_sitrep", { date: PAYLOAD.asof || "—" });
+    var sitrep = trf("kpi_sitrep", { date: (global.asofLabel ? global.asofLabel() : PAYLOAD.asof) || "—" });
     if (!nom) {
       var tot = PAYLOAD.totals || {};
       h += tile("t-cases", num(tot.global_confirmed_cases), tr("kpi_confirmed"), sitrep);
