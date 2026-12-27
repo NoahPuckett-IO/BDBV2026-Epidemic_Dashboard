@@ -53,7 +53,10 @@ const FLOW_MUTED_FILL = "#e8e4dc";
 const EPICENTER_NOMS = new Set(PAYLOAD.epicenter_noms || []);
 const EPICENTER_FILL = PAYLOAD.epicenter_fill || "#9b7d4e";
 let currentLang = (function resolveLang() {
-  const stored = localStorage.getItem("bdbv-dashboard-lang");
+  // Reading storage throws when the browser blocks it (Safari "Block all
+  // cookies", sandboxed iframes). This runs at load, so it must not escape.
+  let stored = null;
+  try { stored = localStorage.getItem("bdbv-dashboard-lang"); } catch (e) {}
   if (stored && I18N.strings && I18N.strings[stored]) return stored;
   const nav = (navigator.language || "").slice(0, 2).toLowerCase();
   if (nav === "fr" && I18N.strings && I18N.strings.fr) return "fr";
@@ -586,7 +589,7 @@ function rebuildLayerSelect() {
 function setLang(lang) {
   if (!I18N.strings || !I18N.strings[lang]) return;
   currentLang = lang;
-  localStorage.setItem("bdbv-dashboard-lang", lang);
+  try { localStorage.setItem("bdbv-dashboard-lang", lang); } catch (e) {}
   LAYERS = (I18N.layers && I18N.layers[lang]) || PAYLOAD.layers;
   applyStaticI18n();
   rebuildLayerSelect();
